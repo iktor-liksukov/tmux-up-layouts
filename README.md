@@ -1,0 +1,11 @@
+# tmux-up-layouts
+
+Versioned tmux layouts. Each layout in `layouts.json` names a session root and
+an ordered list of windows; `bin/tmux-up` turns one into a live session.
+
+    bin/tmux-up web --session app
+
+Run `bin/tmux-up --list` to see the layout names, or add `--dry-run` to print
+the tmux commands before anything is created.
+
+Tests: `tests/test_layouts.sh`.
