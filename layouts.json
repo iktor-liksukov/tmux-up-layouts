@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "layouts": [
+    {
+      "name": "web",
+      "root": "~/src/app",
+      "windows": [
+        { "name": "edit", "cmd": "nvim ." },
+        { "name": "serve", "cmd": "npm run dev" },
+        { "name": "logs", "cmd": "tail -f var/log/app.log" }
+      ]
+    },
+    {
+      "name": "ops",
+      "root": "~/src/infra",
+      "windows": [
+        { "name": "shell", "cmd": "bash" },
+        { "name": "top", "cmd": "htop" },
+        { "name": "deploy", "cmd": "ls -la deploy" }
+      ]
+    },
+    {
+      "name": "notes",
+      "root": "~/notes",
+      "windows": [
+        { "name": "edit", "cmd": "nvim index.md" },
+        { "name": "git", "cmd": "git status --short" }
+      ]
+    }
+  ]
+}
