@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# tmux-up: build a tmux session from a versioned JSON layout.
+set -u
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(dirname -- "$SCRIPT_DIR")
+# shellcheck source=../lib/layouts.sh
+. "$REPO_ROOT/lib/layouts.sh"
+
+DRY_RUN=0
+LIST_ONLY=0
+SESSION=""
+LAYOUT=""
+
+usage() {
+    cat <<'USAGE'
+usage: tmux-up <layout> [options]
+
+  --session NAME   session name (default: the layout name)
+  --dry-run        print tmux commands instead of running them
+  --list           print the available layout names
+  --file PATH      read layouts from PATH
+  -h, --help       show this message
+USAGE
+}
+
+run_tmux() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf 'tmux %s\n' "$*"
+    else
+        tmux "$@"
+    fi
+}
+
+build_session() {
+    local layout=$1 session=$2 block root first=1 wname cmd
+    block=$(layout_block "$layout")
+    if [ -z "$block" ]; then
+        printf 'tmux-up: no layout named %s\n' "$layout" >&2
+        return 2
+    fi
+    root=$(field_value "$block" root)
+    if [ -z "$root" ]; then
+        root=$PWD
+    fi
+    while IFS=$'\t' read -r wname cmd; do
+        [ -n "$wname" ] || continue
+        if [ "$first" -eq 1 ]; then
+            run_tmux new-session -d -s "$session" -n "$wname" -c "$root" "$cmd"
+            first=0
+        else
+            run_tmux new-window -t "$session" -n "$wname" -c "$root" "$cmd"
+        fi
+    done <<EOF
+$(window_rows "$block")
+EOF
+    return 0
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --session)
+            [ $# -ge 2 ] || { usage >&2; exit 2; }
+            SESSION=$2
+            shift 2
+            ;;
+        --file)
+            [ $# -ge 2 ] || { usage >&2; exit 2; }
+            LAYOUTS_FILE=$2
+            shift 2
+            ;;
+        --dry-run)
+            DRY_RUN=1
+            shift
+            ;;
+        --list)
+            LIST_ONLY=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --*)
+            printf 'tmux-up: unknown option %s\n' "$1" >&2
+            exit 2
+            ;;
+        *)
+            LAYOUT=$1
+            shift
+            ;;
+    esac
+done
+
+if [ "$LIST_ONLY" -eq 1 ]; then
+    layouts_file_exists || { printf 'tmux-up: %s not found\n' "$LAYOUTS_FILE" >&2; exit 3; }
+    list_layouts
+    exit 0
+fi
+
+if [ -z "$LAYOUT" ]; then
+    usage >&2
+    exit 2
+fi
+
+layouts_file_exists || { printf 'tmux-up: %s not found\n' "$LAYOUTS_FILE" >&2; exit 3; }
+
+if [ "$DRY_RUN" -eq 0 ]; then
+    require_tmux || { printf 'tmux-up: tmux is not on PATH\n' >&2; exit 3; }
+fi
+
+[ -n "$SESSION" ] || SESSION=$LAYOUT
+build_session "$LAYOUT" "$SESSION" || exit $?
+exit 0
